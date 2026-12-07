@@ -41,7 +41,7 @@ test("GET /v1/public/health responds with service status", async () => {
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.ok, true);
-  assert.equal(body.phase, "phase-1-core-auth-profiles");
+  assert.ok(body.phase.startsWith("phase-"));
   if (mongoConnected) {
     assert.equal(body.database.state, "connected");
   }

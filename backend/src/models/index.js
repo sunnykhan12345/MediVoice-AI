@@ -1,2 +1,10 @@
 export { User } from "./User.js";
 export { FamilyProfile } from "./FamilyProfile.js";
+export { VisualCheck } from "./VisualCheck.js";
+export { DocumentRecord } from "./DocumentRecord.js";
+export { Medication } from "./Medication.js";
+export { LabResult } from "./LabResult.js";
+export { Allergy } from "./Allergy.js";
+export { Vaccination } from "./Vaccination.js";
+export { Appointment } from "./Appointment.js";
+export { VisitSummary } from "./VisitSummary.js";

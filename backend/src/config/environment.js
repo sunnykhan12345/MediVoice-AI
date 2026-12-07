@@ -9,11 +9,20 @@ export const env = {
   mongoUri: process.env.MONGO_URI || "",
   jwtSecret: process.env.JWT_SECRET || "dev-insecure-change-me",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
+  vaultEncryptionKey: process.env.VAULT_ENCRYPTION_KEY || "",
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME || "",
     apiKey: process.env.CLOUDINARY_API_KEY || "",
     apiSecret: process.env.CLOUDINARY_API_SECRET || "",
     uploadFolder: process.env.CLOUDINARY_UPLOAD_FOLDER || "medivoice-ai",
+  },
+  s3: {
+    endpoint: process.env.S3_ENDPOINT || "",
+    region: process.env.S3_REGION || "us-east-1",
+    bucket: process.env.S3_BUCKET || "",
+    accessKeyId: process.env.S3_ACCESS_KEY_ID || "",
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || "",
+    forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
   },
 };
 
@@ -35,4 +44,9 @@ export function hasCloudinaryConfig() {
       apiKey !== "your_api_key" &&
       apiSecret !== "your_api_secret"
   );
+}
+
+export function hasS3Config() {
+  const { bucket, accessKeyId, secretAccessKey } = env.s3;
+  return Boolean(bucket && accessKeyId && secretAccessKey);
 }
