@@ -5,6 +5,10 @@ Multimodal AI healthcare companion frontend built with Next.js App Router and Ta
 ## Structure
 
 - `frontend/` — Next.js application (`(public)`, `(auth)`, `(onboarding)`, `(dashboard)`, `assistant`, `healthcare`, `settings`)
+- `docs/` — Architecture, user flow, backend guide, and QA testing documentation:
+  - [06-System-and-User-Flow.md](docs/06-System-and-User-Flow.md)
+  - [10-Backend-and-API-Architecture.md](docs/10-Backend-and-API-Architecture.md)
+  - [19-Testing-and-QA-Documentation.md](docs/19-Testing-and-QA-Documentation.md)
 
 ## Getting Started
 
