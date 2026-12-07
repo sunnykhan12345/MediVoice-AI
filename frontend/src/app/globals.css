@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary-navy: #102C3A;
+  --color-primary-teal: #167C80;
+  --color-primary-hover: #004F52;
+  --color-soft-mint: #EAF4F2;
+  --color-on-surface-tint: #004F52;
+  --color-page-bg: #F7F9F8;
+  --color-surface-white: #FFFFFF;
+  --color-body-text: #53636C;
+  --color-border-subtle: #DCE6E3;
+  --color-warm-accent: #D69A48;
+  --color-accent-container: #FFEEDD;
+  --color-on-accent-container: #462A00;
+  --color-error: #BA1A1A;
+}
+
+@theme inline {
+  --color-primary: #167C80;
+  --color-primary-hover: #004F52;
+  --color-secondary: #102C3A;
+  --color-navy: #102C3A;
+  --color-teal: #167C80;
+  --color-surface: #F7F9F8;
+  --color-surface-container: #FFFFFF;
+  --color-surface-tint: #EAF4F2;
+  --color-soft-mint: #EAF4F2;
+  --color-on-surface: #102C3A;
+  --color-on-surface-variant: #53636C;
+  --color-on-surface-tint: #004F52;
+  --color-outline: #DCE6E3;
+  --color-warm-accent: #D69A48;
+  --color-accent-container: #FFEEDD;
+  --color-on-accent-container: #462A00;
+  --color-error: #BA1A1A;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #F7F9F8;
+  color: #102C3A;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .font-heading {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
