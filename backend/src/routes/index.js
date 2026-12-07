@@ -1,4 +1,5 @@
 import { Router } from "express";
+import aiRoutes from "./aiRoutes.js";
 import authRoutes from "./authRoutes.js";
 import {
   allergyRoutes,
@@ -9,6 +10,7 @@ import {
   visitSummaryRoutes,
 } from "./clinicalRoutes.js";
 import familyRoutes from "./familyRoutes.js";
+import knowledgeRoutes from "./knowledgeRoutes.js";
 import onboardingRoutes from "./onboardingRoutes.js";
 import publicRoutes from "./publicRoutes.js";
 import settingsRoutes from "./settingsRoutes.js";
@@ -32,5 +34,9 @@ v1Router.use("/allergies", allergyRoutes);
 v1Router.use("/immunizations", vaccinationRoutes);
 v1Router.use("/appointments", appointmentRoutes);
 v1Router.use("/visits", visitSummaryRoutes);
+
+// Phase 3 — LangGraph AI Agent, Visual Analysis & RAG Knowledge
+v1Router.use("/ai", aiRoutes);
+v1Router.use("/knowledge", knowledgeRoutes);
 
 export default v1Router;

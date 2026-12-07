@@ -1,0 +1,22 @@
+{
+  "name": "medivoice-ai-engine",
+  "version": "1.0.0",
+  "description": "MediVoice AI 7-Node LangGraph + RAG + MCP Agentic AI Engine",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "ingest": "node src/rag/ingest.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@langchain/core": "^0.3.36",
+    "@langchain/langgraph": "^0.2.45",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "morgan": "^1.10.0"
+  }
+}

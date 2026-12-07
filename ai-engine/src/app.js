@@ -1,0 +1,100 @@
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import morgan from "morgan";
+import { env } from "./config/environment.js";
+import { runAgentTurn } from "./graph/workflow.js";
+import { ingestKnowledgeBase } from "./rag/ingest.js";
+import { vectorStore } from "./rag/vectorStore.js";
+
+export function createAiApp() {
+  const app = express();
+
+  app.use(helmet());
+  app.use(cors());
+  app.use(express.json({ limit: "2mb" }));
+  if (env.nodeEnv !== "test") {
+    app.use(morgan("dev"));
+  }
+
+  app.get("/health", (_req, res) => {
+    res.json({
+      ok: true,
+      service: "medivoice-ai-engine",
+      langgraphNodes: 7,
+      articlesIndexed: vectorStore.listArticles().length,
+      chunksIndexed: vectorStore.chunks.length,
+    });
+  });
+
+  app.post("/rag/ingest", (_req, res) => {
+    const stats = ingestKnowledgeBase({ persist: true });
+    res.json({ ok: true, ...stats });
+  });
+
+  app.get("/rag/articles", (_req, res) => {
+    res.json({ ok: true, articles: vectorStore.listArticles() });
+  });
+
+  app.get("/rag/search", (req, res) => {
+    const q = String(req.query.q || "");
+    const topK = Number(req.query.topK || 3);
+    const hits = vectorStore.search(q, topK);
+    res.json({ ok: true, query: q, count: hits.length, hits });
+  });
+
+  app.post("/agent/turn", async (req, res, next) => {
+    try {
+      const { message, modality, sessionId, profileContext, visualAttachment } =
+        req.body || {};
+      if (!message || !String(message).trim()) {
+        return res.status(400).json({ ok: false, error: "message is required" });
+      }
+      const response = await runAgentTurn({
+        message: String(message).trim(),
+        modality: modality || "text",
+        sessionId: sessionId || "",
+        profileContext: profileContext || {},
+        visualAttachment: visualAttachment || null,
+      });
+      res.json({ ok: true, ...response });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/visual-check/analyze", async (req, res, next) => {
+    try {
+      const { bodyArea, lightingQuality, notes, profileContext, title } =
+        req.body || {};
+      const message = `Visual check review for ${title || bodyArea || "skin area"}. ${notes || ""}`.trim();
+      const response = await runAgentTurn({
+        message,
+        modality: "visual",
+        profileContext: profileContext || {},
+        visualAttachment: {
+          title: title || "Visual Check",
+          bodyArea: bodyArea || "Skin / General",
+          lightingQuality: lightingQuality || "daylight",
+          notes: notes || "",
+        },
+      });
+      res.json({
+        ok: true,
+        observations: response.visualObservation,
+        safety: response.safety,
+        citations: response.citations,
+        recommendedQuestions: response.recommendedQuestions,
+        graphTrace: response.graphTrace,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.use((err, _req, res, _next) => {
+    res.status(500).json({ ok: false, error: err.message || "AI Engine error" });
+  });
+
+  return app;
+}
