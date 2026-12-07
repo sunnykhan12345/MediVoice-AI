@@ -6,13 +6,18 @@ import { env } from "./config/environment.js";
 import { runAgentTurn } from "./graph/workflow.js";
 import { ingestKnowledgeBase } from "./rag/ingest.js";
 import { vectorStore } from "./rag/vectorStore.js";
+import {
+  runStreamingVoiceTurn,
+  synthesizeSpeech,
+  transcribeAudioStream,
+} from "./voice/voicePipeline.js";
 
 export function createAiApp() {
   const app = express();
 
   app.use(helmet());
   app.use(cors());
-  app.use(express.json({ limit: "2mb" }));
+  app.use(express.json({ limit: "6mb" }));
   if (env.nodeEnv !== "test") {
     app.use(morgan("dev"));
   }
@@ -87,6 +92,33 @@ export function createAiApp() {
         recommendedQuestions: response.recommendedQuestions,
         graphTrace: response.graphTrace,
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/voice/stt", async (req, res, next) => {
+    try {
+      const result = await transcribeAudioStream(req.body || {});
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/voice/tts", async (req, res, next) => {
+    try {
+      const result = await synthesizeSpeech(req.body || {});
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/voice/turn", async (req, res, next) => {
+    try {
+      const result = await runStreamingVoiceTurn(req.body || {});
+      res.json({ ok: true, ...result });
     } catch (err) {
       next(err);
     }

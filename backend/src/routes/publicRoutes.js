@@ -10,7 +10,7 @@ router.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "medivoice-ai-backend",
-    phase: "phase-3-langgraph-rag-ai-engine",
+    phase: "phase-4-realtime-voice-telehealth",
     database: getDatabaseStatus(),
     cloudinary: getCloudinaryStatus(),
     storageVault: {

@@ -14,6 +14,7 @@ import knowledgeRoutes from "./knowledgeRoutes.js";
 import onboardingRoutes from "./onboardingRoutes.js";
 import publicRoutes from "./publicRoutes.js";
 import settingsRoutes from "./settingsRoutes.js";
+import telehealthRoutes from "./telehealthRoutes.js";
 import { documentRoutes, visualCheckRoutes } from "./vaultRoutes.js";
 
 const v1Router = Router();
@@ -38,5 +39,8 @@ v1Router.use("/visits", visitSummaryRoutes);
 // Phase 3 — LangGraph AI Agent, Visual Analysis & RAG Knowledge
 v1Router.use("/ai", aiRoutes);
 v1Router.use("/knowledge", knowledgeRoutes);
+
+// Phase 4 — Telehealth WebRTC Room Tokens & Sessions
+v1Router.use("/telehealth", telehealthRoutes);
 
 export default v1Router;

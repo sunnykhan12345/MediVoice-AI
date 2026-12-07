@@ -1,7 +1,9 @@
+import http from "node:http";
+import { createApp } from "./app.js";
 import { configureCloudinary } from "./config/cloudinary.js";
 import { connectDatabase } from "./config/database.js";
 import { env, hasMongoConfig } from "./config/environment.js";
-import { createApp } from "./app.js";
+import { attachSocketServers } from "./sockets/index.js";
 
 async function startServer() {
   const cloudinaryReady = configureCloudinary();
@@ -21,8 +23,14 @@ async function startServer() {
   }
 
   const app = createApp();
-  app.listen(env.port, () => {
+  const httpServer = http.createServer(app);
+  attachSocketServers(httpServer);
+
+  httpServer.listen(env.port, () => {
     console.log(`[MediVoice Backend] Listening on http://localhost:${env.port}`);
+    console.log(
+      `[WebSockets] Voice stream: ws://localhost:${env.port}/v1/ai/voice/stream | Telehealth signal: ws://localhost:${env.port}/v1/telehealth/signal`
+    );
   });
 }
 

@@ -8,4 +8,5 @@ export { Allergy } from "./Allergy.js";
 export { Vaccination } from "./Vaccination.js";
 export { Appointment } from "./Appointment.js";
 export { Conversation } from "./Conversation.js";
+export { TelehealthSession } from "./TelehealthSession.js";
 export { VisitSummary } from "./VisitSummary.js";
