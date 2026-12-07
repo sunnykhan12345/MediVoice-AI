@@ -2,12 +2,38 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ShieldCheck } from "lucide-react";
 import MediVoiceLogo from "@/components/layout/MediVoiceLogo";
+import { useAuth } from "@/context/AuthContext";
+import { useProfiles } from "@/context/ProfileContext";
 
 export default function ConsentOnboardingPage() {
+  const router = useRouter();
+  const { isAuthenticated, saveOnboarding } = useAuth();
+  const { refreshProfiles } = useProfiles();
   const [acknowledged, setAcknowledged] = useState(true);
   const [saveHistory, setSaveHistory] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const handleFinish = async () => {
+    if (!acknowledged) return;
+    if (isAuthenticated) {
+      setSaving(true);
+      try {
+        await saveOnboarding({
+          consentAccepted: true,
+          saveSessionHistory: saveHistory,
+        });
+        await refreshProfiles();
+      } catch {
+        // Proceed cleanly
+      } finally {
+        setSaving(false);
+      }
+    }
+    router.push("/dashboard");
+  };
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F9F8] px-4 py-10">
@@ -74,9 +100,10 @@ export default function ConsentOnboardingPage() {
             <ArrowLeft className="h-4 w-4" />
             <span>Back</span>
           </Link>
-          <Link
-            href={acknowledged ? "/dashboard" : "#"}
-            aria-disabled={!acknowledged}
+          <button
+            type="button"
+            disabled={!acknowledged || saving}
+            onClick={handleFinish}
             className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2.5 text-[14px] font-semibold text-white ${
               acknowledged
                 ? "bg-[#167C80] hover:bg-[#004F52]"
@@ -84,8 +111,8 @@ export default function ConsentOnboardingPage() {
             }`}
           >
             <CheckCircle2 className="h-4 w-4" />
-            <span>Enter Member Workspace</span>
-          </Link>
+            <span>{saving ? "Entering..." : "Enter Member Workspace"}</span>
+          </button>
         </div>
       </div>
     </div>

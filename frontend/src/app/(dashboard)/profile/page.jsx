@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Plus, Shield, Users } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -10,6 +10,8 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@/components/ui/MediVoicePrimitives";
+import { useAuth } from "@/context/AuthContext";
+import { useProfiles } from "@/context/ProfileContext";
 
 const INITIAL_MEMBERS = [
   {
@@ -42,17 +44,48 @@ const INITIAL_MEMBERS = [
 ];
 
 export default function FamilyProfilesPage() {
-  const [members, setMembers] = useState(INITIAL_MEMBERS);
+  const { isAuthenticated } = useAuth();
+  const { profiles, activeProfileId, switchProfile, createProfile } = useProfiles();
+  const [localMembers, setLocalMembers] = useState(INITIAL_MEMBERS);
   const [selectedId, setSelectedId] = useState("maya");
   const [newName, setNewName] = useState("");
   const [relationship, setRelationship] = useState("Parent");
 
-  const activeMember =
-    members.find((m) => m.id === selectedId) || members[0];
+  const members = useMemo(() => {
+    if (!isAuthenticated || !profiles.length) return localMembers;
+    return profiles.map((p) => ({
+      id: p._id,
+      name: p.fullName,
+      role: p.relationship,
+      sessions: p.isDefault ? "Primary" : "Household",
+      status: p._id === activeProfileId ? "Active" : "Linked",
+      focus: p.primaryFocus || "General Wellness",
+      allergies: p.knownAllergies?.length ? p.knownAllergies.join(", ") : "None listed",
+    }));
+  }, [isAuthenticated, profiles, activeProfileId, localMembers]);
 
-  const handleAddMember = (e) => {
+  const activeMember =
+    members.find((m) => m.id === (selectedId || activeProfileId)) || members[0];
+
+  const handleAddMember = async (e) => {
     e.preventDefault();
     if (!newName.trim()) return;
+
+    if (isAuthenticated) {
+      try {
+        const createdProfile = await createProfile({
+          fullName: newName.trim(),
+          relationship: relationship.toLowerCase(),
+        });
+        switchProfile(createdProfile._id);
+        setSelectedId(createdProfile._id);
+        setNewName("");
+        return;
+      } catch {
+        // Fallback below if error
+      }
+    }
+
     const created = {
       id: `member-${Date.now()}`,
       name: newName.trim(),
@@ -62,7 +95,7 @@ export default function FamilyProfilesPage() {
       focus: "General Wellness",
       allergies: "None listed",
     };
-    setMembers((prev) => [...prev, created]);
+    setLocalMembers((prev) => [...prev, created]);
     setSelectedId(created.id);
     setNewName("");
   };

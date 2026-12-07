@@ -2,13 +2,36 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import MediVoiceLogo from "@/components/layout/MediVoiceLogo";
+import { useAuth } from "@/context/AuthContext";
 
 export default function HealthInformationOnboardingPage() {
+  const router = useRouter();
+  const { isAuthenticated, saveOnboarding } = useAuth();
   const [focusArea, setFocusArea] = useState("Respiratory & Skin");
   const [allergies, setAllergies] = useState("Penicillin, Latex");
   const [language, setLanguage] = useState("English (US)");
+  const [saving, setSaving] = useState(false);
+
+  const handleContinue = async () => {
+    if (isAuthenticated) {
+      setSaving(true);
+      try {
+        await saveOnboarding({
+          primaryFocus: focusArea,
+          knownAllergies: allergies,
+          preferredLanguage: language,
+        });
+      } catch {
+        // Proceed cleanly
+      } finally {
+        setSaving(false);
+      }
+    }
+    router.push("/consent");
+  };
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F9F8] px-4 py-10">
@@ -75,13 +98,15 @@ export default function HealthInformationOnboardingPage() {
             <ArrowLeft className="h-4 w-4" />
             <span>Back</span>
           </Link>
-          <Link
-            href="/consent"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#167C80] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#004F52]"
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleContinue}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#167C80] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#004F52] disabled:opacity-60"
           >
-            <span>Continue</span>
+            <span>{saving ? "Saving..." : "Continue"}</span>
             <ArrowRight className="h-4 w-4" />
-          </Link>
+          </button>
         </div>
       </div>
     </div>

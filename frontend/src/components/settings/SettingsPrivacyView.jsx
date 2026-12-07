@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, CreditCard, LogOut, ShieldCheck, Trash2, Users } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import {
@@ -9,8 +10,12 @@ import {
   SurfaceCard,
   ToggleSwitch,
 } from "@/components/ui/MediVoicePrimitives";
+import { useAuth } from "@/context/AuthContext";
+import { settingsService } from "@/services/settingsService";
 
 export default function SettingsPrivacyView({ section = "all" }) {
+  const router = useRouter();
+  const { user, isAuthenticated, logout, setUser } = useAuth();
   const [fullName, setFullName] = useState("Maya Patel");
   const [email, setEmail] = useState("maya.patel@gmail.com");
   const [voiceLang, setVoiceLang] = useState("English (US)");
@@ -25,10 +30,69 @@ export default function SettingsPrivacyView({ section = "all" }) {
   const [privateVault, setPrivateVault] = useState(true);
   const [cleared, setCleared] = useState(false);
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    settingsService
+      .getSettings()
+      .then((data) => {
+        if (!active) return;
+        if (data.account?.fullName) setFullName(data.account.fullName);
+        if (data.account?.email) setEmail(data.account.email);
+        if (data.settings?.preferences?.voiceLanguage) {
+          setVoiceLang(data.settings.preferences.voiceLanguage);
+        }
+        if (typeof data.settings?.privacy?.saveSessionHistory === "boolean") {
+          setSaveHistory(data.settings.privacy.saveSessionHistory);
+        }
+        if (typeof data.settings?.privacy?.retainVisualChecks === "boolean") {
+          setPrivateVault(data.settings.privacy.retainVisualChecks);
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user?._id]);
+
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (isAuthenticated) {
+      try {
+        const res = await settingsService.updateSettings({
+          fullName,
+          preferences: { voiceLanguage: voiceLang },
+          privacy: {
+            saveSessionHistory: saveHistory,
+            retainVisualChecks: privateVault,
+          },
+        });
+        setUser((prev) =>
+          prev ? { ...prev, fullName: res.account.fullName, settings: res.settings } : prev
+        );
+      } catch {
+        // Ignore offline errors in preview
+      }
+    }
     setSavedProfile(true);
     setTimeout(() => setSavedProfile(false), 2500);
+  };
+
+  const handleTogglePrivacy = async (key, value, setter) => {
+    setter(value);
+    if (!isAuthenticated) return;
+    try {
+      await settingsService.updateSettings({
+        privacy: { [key]: value },
+      });
+    } catch {
+      // Revert only if needed
+    }
+  };
+
+  const handleSignOut = async () => {
+    await logout();
+    router.push("/login");
   };
 
   return (
@@ -203,13 +267,17 @@ export default function SettingsPrivacyView({ section = "all" }) {
                 label="Save session history"
                 description="Store transcripts in your Health Timeline."
                 checked={saveHistory}
-                onChange={setSaveHistory}
+                onChange={(val) =>
+                  handleTogglePrivacy("saveSessionHistory", val, setSaveHistory)
+                }
               />
               <ToggleSwitch
                 label="Private photo vault"
                 description="Keep uploaded symptom images encrypted and member-only."
                 checked={privateVault}
-                onChange={setPrivateVault}
+                onChange={(val) =>
+                  handleTogglePrivacy("retainVisualChecks", val, setPrivateVault)
+                }
               />
             </div>
             <p className="mt-3 text-[12.5px] leading-[19px] text-[#53636C]">
@@ -230,13 +298,24 @@ export default function SettingsPrivacyView({ section = "all" }) {
               Account Access
             </h2>
             <div className="space-y-2.5">
-              <Link
-                href="/login"
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#DCE6E3] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#102C3A] hover:bg-[#F7F9F8]"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Sign Out</span>
-              </Link>
+              {isAuthenticated ? (
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#DCE6E3] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#102C3A] hover:bg-[#F7F9F8]"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign Out</span>
+                </button>
+              ) : (
+                <Link
+                  href="/login"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#DCE6E3] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#102C3A] hover:bg-[#F7F9F8]"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign In</span>
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => setCleared(true)}

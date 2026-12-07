@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Camera,
@@ -10,17 +10,49 @@ import {
   Upload,
 } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
+import { useAuth } from "@/context/AuthContext";
+import { clinicalService } from "@/services/clinicalService";
 
 export default function VisualCheckPage() {
+  const { isAuthenticated } = useAuth();
   const [viewMode, setViewMode] = useState("photo");
   const [fileName, setFileName] = useState("forearm_check.jpg");
+  const [analysisStatus, setAnalysisStatus] = useState("");
   const fileInputRef = useRef(null);
 
-  const handleFileChange = (e) => {
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    clinicalService.visualChecks
+      .list()
+      .then((res) => {
+        if (res.items?.[0]) {
+          setFileName(res.items[0].originalName || res.items[0].title);
+        }
+      })
+      .catch(() => null);
+  }, [isAuthenticated]);
+
+  const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setFileName(file.name);
-      setViewMode("photo");
+    if (!file) return;
+    setFileName(file.name);
+    setViewMode("photo");
+
+    if (!isAuthenticated) return;
+    setAnalysisStatus("Encrypting & analyzing...");
+    try {
+      const uploaded = await clinicalService.visualChecks.upload(file, {
+        title: file.name,
+        bodyArea: "Skin / General",
+        lightingQuality: "daylight",
+      });
+      await clinicalService.visualChecks.analyze({
+        visualCheckId: uploaded.item._id,
+        notes: "Uploaded via MediVoice Visual Check",
+      });
+      setAnalysisStatus("Encrypted in Vault & Analyzed");
+    } catch {
+      setAnalysisStatus("");
     }
   };
 
@@ -53,6 +85,11 @@ export default function VisualCheckPage() {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-heading text-[18px] font-semibold text-[#102C3A]">
                 Visual Inspection
+                {analysisStatus ? (
+                  <span className="ml-2 rounded-full bg-[#EAF4F2] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#004F52]">
+                    {analysisStatus}
+                  </span>
+                ) : null}
               </h2>
 
               <div className="inline-flex rounded-lg border border-[#DCE6E3] bg-[#F7F9F8] p-1">

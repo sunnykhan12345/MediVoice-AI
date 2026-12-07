@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   ChevronDown,
+  LogOut,
   Menu,
   Plus,
   Settings,
@@ -13,6 +14,8 @@ import {
 } from "lucide-react";
 import MediVoiceLogo from "./MediVoiceLogo";
 import { NAV_GROUPS, PRIMARY_NAV } from "@/constants/navigation";
+import { useAuth } from "@/context/AuthContext";
+import { useProfiles } from "@/context/ProfileContext";
 
 export default function AppShell({
   title,
@@ -21,7 +24,25 @@ export default function AppShell({
   children,
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, isAuthenticated, logout } = useAuth();
+  const { profiles, activeProfile, activeProfileId, switchProfile } = useProfiles();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const displayName = activeProfile?.fullName || user?.fullName || "Maya Patel";
+  const displayPlan = isAuthenticated
+    ? `${(user?.planTier || "plus").toUpperCase()} Plan`
+    : "Preview Mode";
+  const initials = displayName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("") || "MP";
+
+  const handleSignOut = async () => {
+    await logout();
+    router.push("/login");
+  };
 
   const isRouteActive = (href) =>
     pathname === href || pathname.startsWith(`${href}/`);
@@ -149,17 +170,36 @@ export default function AppShell({
           className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 transition-colors hover:bg-white/10"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#167C80] text-[12px] font-bold text-white">
-            MP
+            {initials}
           </span>
           <div className="min-w-0 leading-tight">
             <div className="truncate text-[13px] font-semibold text-white">
-              Maya Patel
+              {displayName}
             </div>
             <div className="truncate text-[11.5px] text-white/70">
-              Multimodal Plan
+              {displayPlan}
             </div>
           </div>
         </Link>
+
+        {isAuthenticated ? (
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            <span>Sign Out</span>
+          </button>
+        ) : (
+          <Link
+            href="/login"
+            onClick={() => setMobileNavOpen(false)}
+            className="block rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-center text-[12px] font-semibold text-white/90 hover:bg-white/10"
+          >
+            Sign In for Live Sync
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -210,6 +250,21 @@ export default function AppShell({
             </div>
 
             <div className="flex shrink-0 items-center gap-2.5">
+              {profiles.length > 0 ? (
+                <select
+                  aria-label="Active family profile"
+                  value={activeProfileId || ""}
+                  onChange={(e) => switchProfile(e.target.value)}
+                  className="hidden rounded-lg border border-[#DCE6E3] bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-[#102C3A] focus:border-[#167C80] focus:outline-none sm:block"
+                >
+                  {profiles.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.fullName} ({p.relationship})
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+
               <Link
                 href="/notifications"
                 aria-label="Notifications"

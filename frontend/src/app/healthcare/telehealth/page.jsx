@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -17,6 +17,8 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@/components/ui/MediVoicePrimitives";
+import { useAuth } from "@/context/AuthContext";
+import { clinicalService } from "@/services/clinicalService";
 
 const INITIAL_TOPICS = [
   { id: 1, text: "Morning dry cough pattern (3 days)", checked: true },
@@ -25,14 +27,44 @@ const INITIAL_TOPICS = [
 ];
 
 export default function TelehealthVideoVisitPage() {
+  const { isAuthenticated } = useAuth();
   const [muted, setMuted] = useState(false);
   const [videoOff, setVideoOff] = useState(false);
   const [ended, setEnded] = useState(false);
+  const [roomInfo, setRoomInfo] = useState(null);
   const [topics, setTopics] = useState(INITIAL_TOPICS);
   const [notes, setNotes] = useState(
     "Dr. Rostova reviewed forearm_check.jpg and discussed indoor humidifier settings."
   );
   const [savedNotes, setSavedNotes] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    (async () => {
+      try {
+        const listRes = await clinicalService.appointments.list();
+        let visit = listRes.items?.find((a) => a.visitType === "telehealth") || listRes.items?.[0];
+        if (!visit) {
+          const created = await clinicalService.appointments.create({
+            providerName: "Dr. Elena Rostova, MD",
+            specialty: "UCSF Primary Care",
+            visitType: "telehealth",
+            scheduledAt: new Date().toISOString(),
+            reason: "Follow-up consultation",
+          });
+          visit = created.item;
+        }
+        const tokenRes = await clinicalService.telehealth.createToken(visit._id, "patient");
+        if (active) setRoomInfo(tokenRes);
+      } catch {
+        // Keep preview state when offline
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   const toggleTopic = (id) => {
     setTopics((prev) =>
@@ -68,7 +100,7 @@ export default function TelehealthVideoVisitPage() {
                 </span>
               </div>
               <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#EAF4F2]">
-                Encrypted Visit
+                {roomInfo?.roomId ? `Encrypted Room • ${roomInfo.roomId.slice(-6)}` : "Encrypted Visit"}
               </span>
             </div>
 

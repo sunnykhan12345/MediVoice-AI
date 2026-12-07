@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, CheckCircle2, Clock, Mic } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -12,6 +12,8 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@/components/ui/MediVoicePrimitives";
+import { useAuth } from "@/context/AuthContext";
+import { aiService } from "@/services/aiService";
 
 const GUIDES = [
   {
@@ -94,12 +96,47 @@ const GUIDES = [
 const CATEGORIES = ["All", "Skin Care", "Respiratory", "Visit Prep", "Medication"];
 
 export default function KnowledgeLibraryPage() {
+  const { isAuthenticated } = useAuth();
+  const [guides, setGuides] = useState(GUIDES);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(GUIDES[0].id);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    aiService
+      .listKnowledgeArticles()
+      .then((res) => {
+        if (!active || !res.articles?.length) return;
+        const mapped = res.articles.map((a) => ({
+          id: a.id,
+          title: a.title,
+          category: a.category || "General Health",
+          readTime: a.readTime || "3 min read",
+          overview: a.summary || a.content?.slice(0, 220) || "",
+          keyPoints: (a.content || "")
+            .split(/\r?\n/)
+            .filter((line) => line.trim().startsWith("- "))
+            .map((line) => line.replace(/^-\s+/, "").replace(/\*\*/g, ""))
+            .slice(0, 4),
+        }));
+        setGuides(mapped);
+        setSelectedId(mapped[0].id);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(guides.map((g) => g.category)))],
+    [guides]
+  );
+
   const filtered = useMemo(() => {
-    return GUIDES.filter((g) => {
+    return guides.filter((g) => {
       const catMatch = category === "All" || g.category === category;
       const q = query.trim().toLowerCase();
       const qMatch =
@@ -108,10 +145,10 @@ export default function KnowledgeLibraryPage() {
         g.overview.toLowerCase().includes(q);
       return catMatch && qMatch;
     });
-  }, [category, query]);
+  }, [guides, category, query]);
 
   const activeGuide =
-    filtered.find((g) => g.id === selectedId) || filtered[0] || GUIDES[0];
+    filtered.find((g) => g.id === selectedId) || filtered[0] || guides[0];
 
   return (
     <AppShell
@@ -122,7 +159,7 @@ export default function KnowledgeLibraryPage() {
         <div className="space-y-4 lg:col-span-2">
           <SurfaceCard className="space-y-4">
             <FilterPills
-              options={CATEGORIES}
+              options={categories}
               value={category}
               onChange={setCategory}
               rightLabel={`${filtered.length} guides available`}

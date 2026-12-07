@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Pill, Plus, RefreshCw } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -10,6 +10,9 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@/components/ui/MediVoicePrimitives";
+import { useAuth } from "@/context/AuthContext";
+import { useProfiles } from "@/context/ProfileContext";
+import { clinicalService } from "@/services/clinicalService";
 
 const INITIAL_ITEMS = [
   {
@@ -39,22 +42,76 @@ const INITIAL_ITEMS = [
 ];
 
 export default function MedicationTrackerPage() {
+  const { isAuthenticated } = useAuth();
+  const { activeProfileId } = useProfiles();
   const [items, setItems] = useState(INITIAL_ITEMS);
   const [newItem, setNewItem] = useState("");
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    clinicalService.medications
+      .list()
+      .then((res) => {
+        if (!active || !res.items?.length) return;
+        setItems(
+          res.items.map((m) => ({
+            id: m._id,
+            name: m.name,
+            note: [m.dosage, m.schedule].filter(Boolean).join(" • ") || "Daily",
+            done: Boolean(m.takenToday),
+            persisted: true,
+          }))
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, activeProfileId]);
 
   const doneCount = items.filter((i) => i.done).length;
   const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0;
 
-  const toggleItem = (id) => {
+  const toggleItem = async (id) => {
+    const target = items.find((i) => i.id === id);
+    const nextDone = !target?.done;
     setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, done: !i.done } : i))
+      prev.map((i) => (i.id === id ? { ...i, done: nextDone } : i))
     );
+    if (isAuthenticated && target?.persisted) {
+      await clinicalService.medications.toggleLog(id, nextDone).catch(() => null);
+    }
   };
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
     const trimmed = newItem.trim();
     if (!trimmed) return;
+
+    if (isAuthenticated) {
+      try {
+        const res = await clinicalService.medications.create({
+          name: trimmed,
+          schedule: "Daily",
+        });
+        setItems((prev) => [
+          ...prev,
+          {
+            id: res.item._id,
+            name: res.item.name,
+            note: res.item.schedule || "Added today",
+            done: Boolean(res.item.takenToday),
+            persisted: true,
+          },
+        ]);
+        setNewItem("");
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+
     setItems((prev) => [
       ...prev,
       { id: Date.now(), name: trimmed, note: "Added today", done: false },

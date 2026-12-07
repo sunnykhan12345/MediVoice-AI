@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Camera,
@@ -14,6 +14,10 @@ import {
   Volume2,
 } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
+import { useAuth } from "@/context/AuthContext";
+import { useProfiles } from "@/context/ProfileContext";
+import { aiService } from "@/services/aiService";
+import { clinicalService } from "@/services/clinicalService";
 
 const INITIAL_MESSAGES = [
   {
@@ -57,33 +61,147 @@ const INITIAL_MESSAGES = [
 const WAVE_BARS = [10, 18, 14, 26, 20, 30, 18, 24, 28, 16, 22, 14, 20, 12];
 
 export default function VoiceAssistantView({ textOnly = false }) {
+  const { isAuthenticated } = useAuth();
+  const { activeProfileId } = useProfiles();
   const [micActive, setMicActive] = useState(!textOnly);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [input, setInput] = useState("");
+  const [conversationId, setConversationId] = useState(null);
+  const [sending, setSending] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  const appendUserMessage = (text) => {
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    aiService
+      .listConversations()
+      .then((res) => {
+        if (!active || !res.items?.length) return;
+        const latest = res.items[0];
+        if (!latest?.turns?.length) return;
+        setConversationId(latest._id);
+        setMessages(
+          latest.turns.map((turn, idx) => ({
+            id: turn._id || `${latest._id}-${idx}`,
+            role: turn.role,
+            label:
+              turn.role === "user"
+                ? `YOU • ${String(turn.modality || "TEXT").toUpperCase()}`
+                : "MediVoice Guidance",
+            time: new Date(turn.createdAt || Date.now()).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            badge: turn.badge || undefined,
+            text: turn.text,
+            citations: turn.citations || [],
+          }))
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, activeProfileId]);
+
+  const appendUserMessage = async (text) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
-    const nextId = messages.length + 1;
+    if (!trimmed || sending) return;
+
+    const userMsgId = `u-${Date.now()}`;
+    const nowLabel = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
     setMessages((prev) => [
       ...prev,
       {
-        id: nextId,
+        id: userMsgId,
         role: "user",
-        label: "YOU • TEXT",
-        time: "02:16",
+        label: textOnly ? "YOU • TEXT" : "YOU • VOICE/TEXT",
+        time: nowLabel,
         text: trimmed,
-      },
-      {
-        id: nextId + 1,
-        role: "assistant",
-        label: "MediVoice Guidance",
-        badge: "Context Updated",
-        text: "Thank you — I've added that detail to your session timeline. Would you like me to organize these observations into a Clinician Visit Summary?",
       },
     ]);
     setInput("");
+
+    if (!isAuthenticated) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          label: "MediVoice Guidance",
+          badge: "Context Updated",
+          text: "Thank you — I've added that detail to your session timeline. Would you like me to organize these observations into a Clinician Visit Summary?",
+        },
+      ]);
+      return;
+    }
+
+    setSending(true);
+    try {
+      const aiRes = await aiService.sendAgentTurn({
+        message: trimmed,
+        modality: textOnly ? "text" : "voice",
+        conversationId,
+      });
+      if (aiRes.conversationId) setConversationId(aiRes.conversationId);
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          label: "MediVoice Guidance",
+          badge: aiRes.badge || "RAG Grounded Guidance",
+          text: aiRes.replyText,
+          disclaimer: aiRes.safety?.banner,
+          quickReplies: aiRes.quickReplies || [],
+          citations: aiRes.citations || [],
+        },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          label: "MediVoice Guidance",
+          badge: "Offline Fallback",
+          text: `Recorded locally (${err.message}). Your message is queued in this view.`,
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleSaveSummary = async () => {
+    if (isAuthenticated) {
+      try {
+        const userTurns = messages
+          .filter((m) => m.role === "user")
+          .map((m) => m.text)
+          .slice(-3);
+        await clinicalService.visits.create({
+          title: userTurns[0]?.slice(0, 60) || "Voice Assistant Session Summary",
+          visitDate: new Date().toISOString().slice(0, 10),
+          chiefConcern: userTurns.join(" | "),
+          aiTakeaways: messages
+            .filter((m) => m.role === "assistant")
+            .slice(-2)
+            .map((m) => m.text.slice(0, 180)),
+          questions: [
+            { text: "Review timeline & recommended follow-up steps", checked: true },
+          ],
+        });
+      } catch {
+        // Keep confirmation smooth
+      }
+    }
+    setSavedNotice(true);
   };
 
   const handleSubmit = (e) => {
@@ -109,7 +227,7 @@ export default function VoiceAssistantView({ textOnly = false }) {
           ) : null}
           <button
             type="button"
-            onClick={() => setSavedNotice(true)}
+            onClick={handleSaveSummary}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#167C80] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors duration-150 hover:bg-[#004F52]"
           >
             Save Summary
@@ -235,6 +353,19 @@ export default function VoiceAssistantView({ textOnly = false }) {
                     </p>
                   ) : null}
 
+                  {msg.citations?.length ? (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {msg.citations.map((c, idx) => (
+                        <span
+                          key={`${c.articleId}-${idx}`}
+                          className="rounded-md border border-[#DCE6E3] bg-[#F7F9F8] px-2 py-0.5 text-[11px] font-medium text-[#53636C]"
+                        >
+                          Source: {c.title}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+
                   {msg.quickReplies ? (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {msg.quickReplies.map((reply) => (
@@ -275,9 +406,10 @@ export default function VoiceAssistantView({ textOnly = false }) {
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#167C80] px-4 py-2.5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-[#004F52]"
+                disabled={sending}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#167C80] px-4 py-2.5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-[#004F52] disabled:opacity-60"
               >
-                <span>Send</span>
+                <span>{sending ? "Thinking..." : "Send"}</span>
                 <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
             </form>

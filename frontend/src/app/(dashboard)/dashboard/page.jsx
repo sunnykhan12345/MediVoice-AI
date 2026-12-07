@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,6 +15,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
+import { useAuth } from "@/context/AuthContext";
+import { useProfiles } from "@/context/ProfileContext";
+import { aiService } from "@/services/aiService";
 
 const QUICK_ACTIONS = [
   {
@@ -56,10 +62,46 @@ const RECENT_CONVERSATIONS = [
 ];
 
 export default function DashboardPage() {
+  const { user, isAuthenticated } = useAuth();
+  const { activeProfile } = useProfiles();
+  const [liveConversations, setLiveConversations] = useState(null);
+
+  const fullName = activeProfile?.fullName || user?.fullName || "Maya Patel";
+  const firstName = fullName.split(/\s+/)[0] || "Maya";
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    aiService
+      .listConversations()
+      .then((res) => {
+        if (!active || !res.items?.length) return;
+        setLiveConversations(
+          res.items.slice(0, 3).map((c) => ({
+            title: c.title,
+            meta: `${new Date(c.lastMessageAt || c.createdAt).toLocaleDateString()} • ${c.modality} • ${c.turns?.length || 0} turns`,
+            status: "Saved",
+            href: "/history",
+          }))
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, activeProfile?._id]);
+
+  const recentConversations =
+    isAuthenticated && liveConversations ? liveConversations : RECENT_CONVERSATIONS;
+
   return (
     <AppShell
-      title="Welcome back, Maya"
-      subtitle="Saturday, Dec 5 • Context memory active"
+      title={`Welcome back, ${firstName}`}
+      subtitle={
+        activeProfile?.primaryFocus
+          ? `${activeProfile.primaryFocus} • Context memory active`
+          : "Saturday, Dec 5 • Context memory active"
+      }
       primaryAction={
         <Link
           href="/assistant/voice"
@@ -177,7 +219,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="divide-y divide-[#DCE6E3]">
-              {RECENT_CONVERSATIONS.map((item) => (
+              {recentConversations.map((item) => (
                 <Link
                   key={item.title}
                   href={item.href}

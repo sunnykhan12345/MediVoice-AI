@@ -1,4 +1,5 @@
 import { Inter, Manrope } from "next/font/google";
+import AppProviders from "@/context/AppProviders";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -26,7 +27,7 @@ export default function RootLayout({ children }) {
       className={`${manrope.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#F7F9F8] text-[#102C3A] font-sans">
-        {children}
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

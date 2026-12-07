@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Camera, FileText, Mic, MessageSquare } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -12,6 +12,9 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@/components/ui/MediVoicePrimitives";
+import { useAuth } from "@/context/AuthContext";
+import { useProfiles } from "@/context/ProfileContext";
+import { aiService } from "@/services/aiService";
 
 const SESSIONS = [
   {
@@ -83,12 +86,56 @@ const SESSIONS = [
 const FILTERS = ["All", "Voice", "Visual", "Text"];
 
 export default function HealthTimelinePage() {
+  const { isAuthenticated } = useAuth();
+  const { activeProfileId } = useProfiles();
+  const [liveSessions, setLiveSessions] = useState(null);
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(SESSIONS[0].id);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    aiService
+      .listConversations()
+      .then((res) => {
+        if (!active || !res.items?.length) return;
+        const mapped = res.items.map((c) => {
+          const mod = String(c.modality || "text").toLowerCase();
+          const filterKey =
+            mod === "visual" || mod === "multimodal"
+              ? "Visual"
+              : mod === "voice"
+                ? "Voice"
+                : "Text";
+          const assistantTurns = (c.turns || []).filter((t) => t.role === "assistant");
+          const userTurns = (c.turns || []).filter((t) => t.role === "user");
+          return {
+            id: c._id,
+            title: c.title || "AI Session",
+            modality: c.modality || "Text",
+            filterKey,
+            date: new Date(c.lastMessageAt || c.createdAt).toLocaleDateString(),
+            duration: `${c.turns?.length || 0} turns`,
+            hasPhoto: mod === "visual" || mod === "multimodal",
+            photoName: "Encrypted visual context",
+            summary: userTurns[0]?.text || c.title,
+            takeaways: assistantTurns.slice(-3).map((t) => t.text.slice(0, 160)),
+          };
+        });
+        setLiveSessions(mapped);
+        setSelectedId(mapped[0].id);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, activeProfileId]);
+
+  const sessions = isAuthenticated && liveSessions ? liveSessions : SESSIONS;
+
   const filtered = useMemo(() => {
-    return SESSIONS.filter((s) => {
+    return sessions.filter((s) => {
       const matchesFilter = filter === "All" || s.filterKey === filter;
       const q = query.trim().toLowerCase();
       const matchesQuery =
@@ -97,10 +144,10 @@ export default function HealthTimelinePage() {
         s.summary.toLowerCase().includes(q);
       return matchesFilter && matchesQuery;
     });
-  }, [filter, query]);
+  }, [sessions, filter, query]);
 
   const activeSession =
-    filtered.find((s) => s.id === selectedId) || filtered[0] || SESSIONS[0];
+    filtered.find((s) => s.id === selectedId) || filtered[0] || sessions[0];
 
   return (
     <AppShell

@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import MediVoiceLogo from "@/components/layout/MediVoiceLogo";
+import { useAuth } from "@/context/AuthContext";
 
 const MODE_OPTIONS = [
   {
@@ -46,6 +47,7 @@ const MODE_OPTIONS = [
 function AuthScreenInner({ defaultTab }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { login, register } = useAuth();
   const modeParam = searchParams.get("mode");
   const initialMode =
     modeParam === "signin"
@@ -57,18 +59,57 @@ function AuthScreenInner({ defaultTab }) {
   const [tab, setTab] = useState(initialMode);
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
-  const [fullName, setFullName] = useState("Maya Patel");
-  const [email, setEmail] = useState("maya.patel@example.org");
-  const [password, setPassword] = useState("••••••••••••");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [preferredMode, setPreferredMode] = useState("multimodal");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const handlePrimarySubmit = (e) => {
+  const mapMode = (mode) =>
+    mode === "voice-text"
+      ? "voice_text"
+      : mode === "text-only"
+        ? "text_only"
+        : "multimodal";
+
+  const handlePrimarySubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage("");
+
     if (tab === "signup" && step === 1) {
+      if (!fullName.trim() || !email.trim() || password.length < 8) {
+        setErrorMessage(
+          "Please enter your full name, email, and a password of at least 8 characters."
+        );
+        return;
+      }
       setStep(2);
       return;
     }
-    router.push("/dashboard");
+
+    setSubmitting(true);
+    try {
+      if (tab === "signup") {
+        await register({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          password,
+          preferredMode: mapMode(preferredMode),
+        });
+        router.push("/welcome");
+      } else {
+        await login({
+          email: email.trim(),
+          password,
+        });
+        router.push("/dashboard");
+      }
+    } catch (err) {
+      setErrorMessage(err.message || "Authentication failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -259,6 +300,14 @@ function AuthScreenInner({ defaultTab }) {
               </div>
 
               <form onSubmit={handlePrimarySubmit} className="space-y-4">
+                {errorMessage ? (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-700"
+                  >
+                    {errorMessage}
+                  </div>
+                ) : null}
                 {tab === "signup" && (
                   <div>
                     <label
@@ -270,6 +319,7 @@ function AuthScreenInner({ defaultTab }) {
                     <input
                       id="full-name"
                       type="text"
+                      placeholder="Maya Patel"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       required
@@ -288,6 +338,7 @@ function AuthScreenInner({ defaultTab }) {
                   <input
                     id="email-address"
                     type="email"
+                    placeholder="maya.patel@example.org"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -306,6 +357,7 @@ function AuthScreenInner({ defaultTab }) {
                     <input
                       id="password"
                       type={showPassword ? "text" : "password"}
+                      placeholder="At least 8 characters"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -328,16 +380,27 @@ function AuthScreenInner({ defaultTab }) {
 
                 <button
                   type="submit"
-                  className="mt-2 w-full rounded-lg bg-[#167C80] px-4 py-3 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-[#004F52]"
+                  disabled={submitting}
+                  className="mt-2 w-full rounded-lg bg-[#167C80] px-4 py-3 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-[#004F52] disabled:opacity-60"
                 >
-                  {tab === "signup"
-                    ? "Continue to Preferences"
-                    : "Sign In to Workspace"}
+                  {submitting
+                    ? "Signing in..."
+                    : tab === "signup"
+                      ? "Continue to Preferences"
+                      : "Sign In to Workspace"}
                 </button>
               </form>
             </>
           ) : (
             <form onSubmit={handlePrimarySubmit} className="space-y-4">
+              {errorMessage ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-700"
+                >
+                  {errorMessage}
+                </div>
+              ) : null}
               <p className="text-[14px] leading-[21px] text-[#53636C]">
                 Select how you prefer to interact with MediVoice AI. You can
                 switch modes anytime in Settings.
@@ -407,9 +470,10 @@ function AuthScreenInner({ defaultTab }) {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-lg bg-[#167C80] px-4 py-3 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-[#004F52]"
+                  disabled={submitting}
+                  className="flex-1 rounded-lg bg-[#167C80] px-4 py-3 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-[#004F52] disabled:opacity-60"
                 >
-                  Enter MediVoice Workspace
+                  {submitting ? "Creating Workspace..." : "Enter MediVoice Workspace"}
                 </button>
               </div>
             </form>

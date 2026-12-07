@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { FileText, Mic, Upload } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -11,6 +11,9 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@/components/ui/MediVoicePrimitives";
+import { useAuth } from "@/context/AuthContext";
+import { useProfiles } from "@/context/ProfileContext";
+import { clinicalService } from "@/services/clinicalService";
 
 const INITIAL_DOCS = [
   {
@@ -43,10 +46,40 @@ const INITIAL_DOCS = [
 ];
 
 export default function DocumentVaultPage() {
-  const [docs, setDocs] = useState(INITIAL_DOCS);
+  const { isAuthenticated } = useAuth();
+  const { activeProfileId } = useProfiles();
+  const [liveDocs, setLiveDocs] = useState(null);
   const [filter, setFilter] = useState("All");
   const [selectedId, setSelectedId] = useState(INITIAL_DOCS[0].id);
   const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    clinicalService.documents
+      .list()
+      .then((res) => {
+        if (!active || !res.items?.length) return;
+        const mapped = res.items.map((d) => ({
+          id: d._id,
+          title: d.title,
+          category: d.category === "lab_report" ? "Lab Results" : "Visit Notes",
+          date: d.documentDate || new Date(d.createdAt).toLocaleDateString(),
+          source: `${d.providerName || "Encrypted Vault"} • ${Math.max(1, Math.round((d.sizeBytes || 1024) / 1024))} KB`,
+          summary:
+            d.plainLanguageSummary ||
+            "AES-256-GCM encrypted record stored securely in your Document Vault.",
+        }));
+        setLiveDocs(mapped);
+        setSelectedId(mapped[0].id);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, activeProfileId]);
+
+  const docs = isAuthenticated && liveDocs ? liveDocs : INITIAL_DOCS;
 
   const filtered = useMemo(() => {
     return docs.filter((d) =>
@@ -57,11 +90,36 @@ export default function DocumentVaultPage() {
   const activeDoc =
     filtered.find((d) => d.id === selectedId) || filtered[0] || docs[0];
 
-  const handleUpload = (e) => {
+  const handleUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (isAuthenticated) {
+      try {
+        const res = await clinicalService.documents.upload(file, {
+          title: file.name,
+          category: "lab_report",
+        });
+        const created = {
+          id: res.item._id,
+          title: res.item.title,
+          category: "Lab Results",
+          date: new Date().toLocaleDateString(),
+          source: `Encrypted (${res.item.storageProvider})`,
+          summary:
+            "Uploaded record encrypted with AES-256-GCM in your private Document Vault.",
+        };
+        setLiveDocs((prev) => [created, ...(prev || [])]);
+        setSelectedId(created.id);
+        setFilter("All");
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+
     const id = `doc-${Date.now()}`;
-    setDocs((prev) => [
+    setLiveDocs((prev) => [
       {
         id,
         title: file.name,
@@ -71,7 +129,7 @@ export default function DocumentVaultPage() {
         summary:
           "Uploaded record encrypted in your private Document Vault and ready for plain-language review.",
       },
-      ...prev,
+      ...(prev || INITIAL_DOCS),
     ]);
     setSelectedId(id);
     setFilter("All");
