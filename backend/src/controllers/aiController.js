@@ -5,15 +5,24 @@ import {
   executePersistedAgentTurn,
   loadProfileClinicalContext,
 } from "../services/aiAgentService.js";
+import { downloadDecryptedFile } from "../services/storageVaultService.js";
 import { assertValidObjectId } from "./crudFactory.js";
 
 export const runAgentTurn = asyncHandler(async (req, res) => {
-  const { message, modality = "text", conversationId, visualCheckId } = req.body || {};
+  const {
+    message,
+    modality = "text",
+    language,
+    conversationId,
+    visualCheckId,
+  } = req.body || {};
   const result = await executePersistedAgentTurn({
     user: req.user,
     familyProfile: req.familyProfile,
     message,
     modality,
+    language:
+      language || req.user.settings?.preferences?.voiceLanguage || "English (US)",
     conversationId,
     visualCheckId,
   });
@@ -22,6 +31,22 @@ export const runAgentTurn = asyncHandler(async (req, res) => {
     ok: true,
     ...result,
   });
+});
+
+export const speakVoiceText = asyncHandler(async (req, res) => {
+  const { text, language, voiceSpeed } = req.body || {};
+  if (!text || !String(text).trim()) {
+    throw new ApiError(400, "text is required");
+  }
+  const data = await callAiEngine("/voice/tts", {
+    text: String(text).trim(),
+    language:
+      language || req.user.settings?.preferences?.voiceLanguage || "English (US)",
+    voiceSpeed:
+      voiceSpeed || req.user.settings?.preferences?.voiceSpeed || "1.0x",
+    format: "mp3",
+  });
+  res.json(data);
 });
 
 export const analyzeVisualCheck = asyncHandler(async (req, res) => {
@@ -43,8 +68,22 @@ export const analyzeVisualCheck = asyncHandler(async (req, res) => {
     req.familyProfile
   );
 
+  let imageBase64 = "";
+  if (visualDoc) {
+    try {
+      const plainBuffer = await downloadDecryptedFile(visualDoc);
+      imageBase64 = plainBuffer.toString("base64");
+    } catch {
+      imageBase64 = "";
+    }
+  }
+
   const aiAnalysis = await callAiEngine("/visual-check/analyze", {
     title: title || visualDoc?.title || "Visual Check",
+    originalName: visualDoc?.originalName || title || "",
+    mimeType: visualDoc?.mimeType || "",
+    sizeBytes: visualDoc?.sizeBytes || 0,
+    imageBase64,
     bodyArea: bodyArea || visualDoc?.bodyArea || "Skin / General",
     lightingQuality: lightingQuality || visualDoc?.lightingQuality || "daylight",
     notes: notes || visualDoc?.observations?.notes || "",
@@ -52,6 +91,9 @@ export const analyzeVisualCheck = asyncHandler(async (req, res) => {
   });
 
   if (visualDoc) {
+    if (aiAnalysis.observations?.bodyArea) {
+      visualDoc.bodyArea = aiAnalysis.observations.bodyArea;
+    }
     visualDoc.observations = {
       surface: aiAnalysis.observations?.surface || "",
       appearance: aiAnalysis.observations?.appearance || "",

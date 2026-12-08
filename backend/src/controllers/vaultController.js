@@ -135,7 +135,16 @@ function createVaultHandlers(
 export const visualCheckVault = createVaultHandlers(VisualCheck, {
   resourceName: "VisualCheck",
   category: "visual-checks",
-  allowedMimes: new Set(["image/jpeg", "image/png", "image/webp", "image/heic"]),
+  allowedMimes: new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "image/gif",
+    "image/avif",
+  ]),
   extractFields: (req) => ({
     title: req.body?.title || req.file.originalname || "Visual Check Photo",
     bodyArea: req.body?.bodyArea || "Skin / General",

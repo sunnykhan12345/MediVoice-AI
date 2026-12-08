@@ -122,6 +122,7 @@ export function createVoiceStreamWss() {
 
           sessionState.audioChunks = [];
           sessionState.transcriptHints = [];
+          if (msg.language) sessionState.language = msg.language;
 
           // 1. Streaming STT via AI Engine
           const stt = await callAiEngine("/voice/stt", {
@@ -147,6 +148,7 @@ export function createVoiceStreamWss() {
             familyProfile: auth.profile,
             message: finalTranscript,
             modality: "voice",
+            language: sessionState.language,
             conversationId: sessionState.conversationId,
             visualCheckId: msg.visualCheckId || null,
           });
@@ -162,6 +164,7 @@ export function createVoiceStreamWss() {
             text: agentResponse.replyText,
             voiceSpeed: sessionState.voiceSpeed,
             language: sessionState.language,
+            format: msg.ttsFormat || "wav",
           });
 
           sendJson(ws, {

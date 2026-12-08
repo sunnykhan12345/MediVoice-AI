@@ -9,6 +9,9 @@ export const aiService = {
   sendAgentTurn(payload) {
     return apiRequest("/ai/agent/turn", { method: "POST", body: payload });
   },
+  synthesizeSpeech(payload) {
+    return apiRequest("/ai/voice/speak", { method: "POST", body: payload });
+  },
   listConversations() {
     return apiRequest("/ai/conversations");
   },

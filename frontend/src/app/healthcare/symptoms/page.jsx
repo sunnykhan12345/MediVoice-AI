@@ -27,6 +27,11 @@ export default function SymptomCheckinPage() {
   const [comfort, setComfort] = useState("Mild");
   const [note, setNote] = useState("");
 
+  const checkInPrompt = `I am checking ${focus} (${comfort.toLowerCase()}, lasting ${duration}).${note.trim() ? ` Context: ${note.trim()}` : ""}`;
+  const voiceHref = `/assistant/voice?prompt=${encodeURIComponent(checkInPrompt)}`;
+  const chatHref = `/assistant/chat?prompt=${encodeURIComponent(checkInPrompt)}`;
+  const imageHref = `/assistant/image-analysis?area=${encodeURIComponent(focus)}&note=${encodeURIComponent(note.trim() || `${comfort} • ${duration}`)}`;
+
   return (
     <AppShell
       title="Symptom Check-In"
@@ -135,14 +140,20 @@ export default function SymptomCheckinPage() {
 
             <div className="mt-5 space-y-2.5">
               <Link
-                href="/assistant/voice"
+                href={voiceHref}
                 className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#167C80] px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#004F52]"
               >
                 <Mic className="h-4 w-4" />
                 <span>Start Voice Session</span>
               </Link>
               <Link
-                href="/assistant/image-analysis"
+                href={chatHref}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#DCE6E3] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#102C3A] hover:bg-[#F7F9F8]"
+              >
+                <span>Continue in Text Chat</span>
+              </Link>
+              <Link
+                href={imageHref}
                 className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#DCE6E3] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#102C3A] hover:bg-[#F7F9F8]"
               >
                 <Camera className="h-4 w-4 text-[#167C80]" />

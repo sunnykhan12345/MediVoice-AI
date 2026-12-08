@@ -10,6 +10,7 @@ import {
   SurfaceCard,
   ToggleSwitch,
 } from "@/components/ui/MediVoicePrimitives";
+import { VOICE_LANGUAGES } from "@/constants/languages";
 import { useAuth } from "@/context/AuthContext";
 import { settingsService } from "@/services/settingsService";
 
@@ -133,7 +134,12 @@ export default function SettingsPrivacyView({ section = "all" }) {
             <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-[#DCE6E3] pb-5">
               <div className="flex items-center gap-3.5">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#167C80] text-[15px] font-bold text-white">
-                  MP
+                  {(fullName || "User")
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((p) => p[0].toUpperCase())
+                    .join("") || "U"}
                 </span>
                 <div>
                   <div className="flex items-center gap-2">
@@ -187,9 +193,11 @@ export default function SettingsPrivacyView({ section = "all" }) {
                   onChange={(e) => setVoiceLang(e.target.value)}
                   className="w-full rounded-lg border border-[#DCE6E3] bg-white px-3.5 py-2.5 text-[14px] text-[#102C3A] focus:border-[#167C80] focus:outline-none"
                 >
-                  <option>English (US)</option>
-                  <option>English (UK)</option>
-                  <option>Spanish</option>
+                  {VOICE_LANGUAGES.map((lang) => (
+                    <option key={lang.value} value={lang.value}>
+                      {lang.label}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>

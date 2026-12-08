@@ -3,6 +3,7 @@ import { Annotation } from "@langchain/langgraph";
 export const MediVoiceGraphState = Annotation.Root({
   message: Annotation({ reducer: (_a, b) => b, default: () => "" }),
   modality: Annotation({ reducer: (_a, b) => b, default: () => "text" }),
+  language: Annotation({ reducer: (_a, b) => b, default: () => "English (US)" }),
   sessionId: Annotation({ reducer: (_a, b) => b, default: () => "" }),
   profileContext: Annotation({ reducer: (_a, b) => b, default: () => ({}) }),
   visualAttachment: Annotation({ reducer: (_a, b) => b, default: () => null }),

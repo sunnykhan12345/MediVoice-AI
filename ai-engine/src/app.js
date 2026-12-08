@@ -8,6 +8,7 @@ import { ingestKnowledgeBase } from "./rag/ingest.js";
 import { vectorStore } from "./rag/vectorStore.js";
 import {
   runStreamingVoiceTurn,
+  synthesizeNeuralSpeech,
   synthesizeSpeech,
   transcribeAudioStream,
 } from "./voice/voicePipeline.js";
@@ -17,7 +18,7 @@ export function createAiApp() {
 
   app.use(helmet());
   app.use(cors());
-  app.use(express.json({ limit: "6mb" }));
+  app.use(express.json({ limit: "25mb" }));
   if (env.nodeEnv !== "test") {
     app.use(morgan("dev"));
   }
@@ -50,14 +51,21 @@ export function createAiApp() {
 
   app.post("/agent/turn", async (req, res, next) => {
     try {
-      const { message, modality, sessionId, profileContext, visualAttachment } =
-        req.body || {};
+      const {
+        message,
+        modality,
+        language,
+        sessionId,
+        profileContext,
+        visualAttachment,
+      } = req.body || {};
       if (!message || !String(message).trim()) {
         return res.status(400).json({ ok: false, error: "message is required" });
       }
       const response = await runAgentTurn({
         message: String(message).trim(),
         modality: modality || "text",
+        language: language || "English (US)",
         sessionId: sessionId || "",
         profileContext: profileContext || {},
         visualAttachment: visualAttachment || null,
@@ -70,15 +78,28 @@ export function createAiApp() {
 
   app.post("/visual-check/analyze", async (req, res, next) => {
     try {
-      const { bodyArea, lightingQuality, notes, profileContext, title } =
-        req.body || {};
-      const message = `Visual check review for ${title || bodyArea || "skin area"}. ${notes || ""}`.trim();
+      const {
+        bodyArea,
+        lightingQuality,
+        notes,
+        profileContext,
+        title,
+        originalName,
+        mimeType,
+        sizeBytes,
+        imageBase64,
+      } = req.body || {};
+      const message = `Visual check review for ${title || bodyArea || "uploaded photo"}. ${notes || ""}`.trim();
       const response = await runAgentTurn({
         message,
         modality: "visual",
         profileContext: profileContext || {},
         visualAttachment: {
-          title: title || "Visual Check",
+          title: title || originalName || "Visual Check",
+          originalName: originalName || title || "",
+          mimeType: mimeType || "",
+          sizeBytes: sizeBytes || 0,
+          imageBase64: imageBase64 || "",
           bodyArea: bodyArea || "Skin / General",
           lightingQuality: lightingQuality || "daylight",
           notes: notes || "",
@@ -109,6 +130,15 @@ export function createAiApp() {
   app.post("/voice/tts", async (req, res, next) => {
     try {
       const result = await synthesizeSpeech(req.body || {});
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/voice/speak", async (req, res, next) => {
+    try {
+      const result = await synthesizeNeuralSpeech(req.body || {});
       res.json({ ok: true, ...result });
     } catch (err) {
       next(err);

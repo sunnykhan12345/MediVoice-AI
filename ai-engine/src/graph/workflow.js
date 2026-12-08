@@ -43,6 +43,7 @@ export const compiledWorkflow = buildMediVoiceWorkflow();
 export async function runAgentTurn({
   message,
   modality = "text",
+  language = "English (US)",
   sessionId = "",
   profileContext = {},
   visualAttachment = null,
@@ -50,6 +51,7 @@ export async function runAgentTurn({
   const result = await compiledWorkflow.invoke({
     message,
     modality,
+    language,
     sessionId,
     profileContext,
     visualAttachment,

@@ -8,6 +8,7 @@ import {
   VisualCheck,
 } from "../models/index.js";
 import { assertValidObjectId } from "../controllers/crudFactory.js";
+import { downloadDecryptedFile } from "./storageVaultService.js";
 
 export async function loadProfileClinicalContext(ownerId, profile) {
   const [allergies, medications, labs] = await Promise.all([
@@ -56,6 +57,7 @@ export async function executePersistedAgentTurn({
   familyProfile,
   message,
   modality = "text",
+  language = "English (US)",
   conversationId = null,
   visualCheckId = null,
 }) {
@@ -73,11 +75,31 @@ export async function executePersistedAgentTurn({
       profileId: familyProfile._id,
     });
     if (!vc) throw new ApiError(404, "VisualCheck not found");
+
+    const mentionsVisual =
+      /\b(photo|image|pic|picture|upload|uploaded|look at|see this|visual|rash|patch|skin|foot|feet|forearm|arm|hand|leg|knee|eye|wound|bruise|bump|redness|lesion)\b/i.test(
+        cleanMessage
+      );
+
+    let imageBase64 = "";
+    if (mentionsVisual) {
+      try {
+        const buf = await downloadDecryptedFile(vc);
+        imageBase64 = buf.toString("base64");
+      } catch {
+        imageBase64 = "";
+      }
+    }
+
     visualAttachment = {
       title: vc.title,
+      originalName: vc.originalName,
+      mimeType: vc.mimeType,
+      sizeBytes: vc.sizeBytes,
+      imageBase64,
       bodyArea: vc.bodyArea,
       lightingQuality: vc.lightingQuality,
-      notes: vc.observations?.notes || "",
+      notes: vc.observations?.surface || "",
     };
   }
 
@@ -97,6 +119,7 @@ export async function executePersistedAgentTurn({
   const aiResult = await callAiEngine("/agent/turn", {
     message: cleanMessage,
     modality,
+    language,
     sessionId: conversation ? String(conversation._id) : "",
     profileContext,
     visualAttachment,

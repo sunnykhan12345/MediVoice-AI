@@ -120,7 +120,11 @@ export async function downloadDecryptedFile(record) {
     }
     encryptedBuffer = Buffer.concat(chunks);
   } else if (storageProvider === "cloudinary") {
-    const response = await fetch(encryptedUrl);
+    let response = await fetch(encryptedUrl);
+    if (!response.ok) {
+      await new Promise((r) => setTimeout(r, 400));
+      response = await fetch(encryptedUrl);
+    }
     if (!response.ok) {
       throw new Error(`Failed to fetch encrypted vault object (${response.status})`);
     }

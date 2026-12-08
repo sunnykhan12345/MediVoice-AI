@@ -48,19 +48,29 @@ const INITIAL_DOCS = [
 export default function DocumentVaultPage() {
   const { isAuthenticated } = useAuth();
   const { activeProfileId } = useProfiles();
-  const [liveDocs, setLiveDocs] = useState(null);
+  const [liveDocs, setLiveDocs] = useState([]);
   const [filter, setFilter] = useState("All");
   const [selectedId, setSelectedId] = useState(INITIAL_DOCS[0].id);
   const fileRef = useRef(null);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
     let active = true;
+    if (!isAuthenticated) {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setLiveDocs([]);
+        setSelectedId(INITIAL_DOCS[0].id);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     clinicalService.documents
       .list()
       .then((res) => {
-        if (!active || !res.items?.length) return;
-        const mapped = res.items.map((d) => ({
+        if (!active) return;
+        const mapped = (res.items || []).map((d) => ({
           id: d._id,
           title: d.title,
           category: d.category === "lab_report" ? "Lab Results" : "Visit Notes",
@@ -71,15 +81,17 @@ export default function DocumentVaultPage() {
             "AES-256-GCM encrypted record stored securely in your Document Vault.",
         }));
         setLiveDocs(mapped);
-        setSelectedId(mapped[0].id);
+        setSelectedId(mapped[0]?.id || "");
       })
-      .catch(() => null);
+      .catch(() => {
+        if (active) setLiveDocs([]);
+      });
     return () => {
       active = false;
     };
   }, [isAuthenticated, activeProfileId]);
 
-  const docs = isAuthenticated && liveDocs ? liveDocs : INITIAL_DOCS;
+  const docs = isAuthenticated ? liveDocs : INITIAL_DOCS;
 
   const filtered = useMemo(() => {
     return docs.filter((d) =>
@@ -88,7 +100,7 @@ export default function DocumentVaultPage() {
   }, [docs, filter]);
 
   const activeDoc =
-    filtered.find((d) => d.id === selectedId) || filtered[0] || docs[0];
+    filtered.find((d) => d.id === selectedId) || filtered[0] || null;
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -169,64 +181,85 @@ export default function DocumentVaultPage() {
             />
           </SurfaceCard>
 
-          <div className="space-y-3">
-            {filtered.map((doc) => {
-              const selected = activeDoc.id === doc.id;
-              return (
-                <button
-                  key={doc.id}
-                  type="button"
-                  onClick={() => setSelectedId(doc.id)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-5 text-left transition-colors ${
-                    selected
-                      ? "border-[#167C80] bg-[#EAF4F2]/40"
-                      : "border-[#DCE6E3] bg-white hover:bg-[#F7F9F8]"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EAF4F2] text-[#167C80]">
-                      <FileText className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h2 className="font-heading text-[16px] font-semibold text-[#102C3A]">
-                        {doc.title}
-                      </h2>
-                      <p className="text-[12.5px] text-[#53636C]">
-                        {doc.date} &bull; {doc.source}
-                      </p>
+          {filtered.length === 0 ? (
+            <SurfaceCard className="text-center">
+              <h2 className="font-heading text-[16px] font-semibold text-[#102C3A]">
+                No documents uploaded yet
+              </h2>
+              <p className="mt-1 text-[13.5px] text-[#53636C]">
+                Upload a PDF or image to encrypt and store it in your private Document Vault.
+              </p>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#167C80] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#004F52]"
+              >
+                <Upload className="h-4 w-4" />
+                <span>Upload File</span>
+              </button>
+            </SurfaceCard>
+          ) : (
+            <div className="space-y-3">
+              {filtered.map((doc) => {
+                const selected = activeDoc?.id === doc.id;
+                return (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => setSelectedId(doc.id)}
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-5 text-left transition-colors ${
+                      selected
+                        ? "border-[#167C80] bg-[#EAF4F2]/40"
+                        : "border-[#DCE6E3] bg-white hover:bg-[#F7F9F8]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EAF4F2] text-[#167C80]">
+                        <FileText className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h2 className="font-heading text-[16px] font-semibold text-[#102C3A]">
+                          {doc.title}
+                        </h2>
+                        <p className="text-[12.5px] text-[#53636C]">
+                          {doc.date} &bull; {doc.source}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <StatusBadge>{doc.category}</StatusBadge>
-                </button>
-              );
-            })}
-          </div>
+                    <StatusBadge>{doc.category}</StatusBadge>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <aside className="space-y-6">
-          <SurfaceCard>
-            <h2 className="font-heading text-[17px] font-semibold text-[#102C3A]">
-              Document summary
-            </h2>
-            <p className="mt-1 text-[13px] font-medium text-[#167C80]">
-              {activeDoc.title}
-            </p>
-
-            <div className="mt-4 rounded-xl border border-[#DCE6E3] bg-[#EAF4F2] p-3.5">
-              <SectionEyebrow>PLAIN-LANGUAGE SUMMARY</SectionEyebrow>
-              <p className="mt-1 text-[13px] leading-[19px] text-[#102C3A]">
-                {activeDoc.summary}
+          {activeDoc ? (
+            <SurfaceCard>
+              <h2 className="font-heading text-[17px] font-semibold text-[#102C3A]">
+                Document summary
+              </h2>
+              <p className="mt-1 text-[13px] font-medium text-[#167C80]">
+                {activeDoc.title}
               </p>
-            </div>
 
-            <Link
-              href="/assistant/voice"
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#167C80] px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#004F52]"
-            >
-              <Mic className="h-4 w-4" />
-              <span>Discuss in Voice Assistant</span>
-            </Link>
-          </SurfaceCard>
+              <div className="mt-4 rounded-xl border border-[#DCE6E3] bg-[#EAF4F2] p-3.5">
+                <SectionEyebrow>PLAIN-LANGUAGE SUMMARY</SectionEyebrow>
+                <p className="mt-1 text-[13px] leading-[19px] text-[#102C3A]">
+                  {activeDoc.summary}
+                </p>
+              </div>
+
+              <Link
+                href="/assistant/voice"
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#167C80] px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#004F52]"
+              >
+                <Mic className="h-4 w-4" />
+                <span>Discuss in Voice Assistant</span>
+              </Link>
+            </SurfaceCard>
+          ) : null}
 
           <DisclaimerBanner
             title="Encrypted Vault"

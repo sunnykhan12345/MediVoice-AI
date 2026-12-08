@@ -1,4 +1,9 @@
-import { API_BASE_URL, apiRequest, getStoredToken } from "./apiClient";
+import {
+  API_BASE_URL,
+  apiRequest,
+  getStoredProfileId,
+  getStoredToken,
+} from "./apiClient";
 
 function createCrudClient(basePath) {
   return {
@@ -104,6 +109,18 @@ export const clinicalService = {
         body: payload,
       });
     },
+    async downloadImageBlob(id) {
+      const token = getStoredToken();
+      const profileId = getStoredProfileId();
+      const headers = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (profileId) headers["X-Profile-Id"] = profileId;
+      const res = await fetch(`${API_BASE_URL}/ai/visual-check/${id}/image`, {
+        headers,
+      });
+      if (!res.ok) throw new Error("Failed to load decrypted image");
+      return res.blob();
+    },
     remove(id) {
       return apiRequest(`/ai/visual-check/${id}`, { method: "DELETE" });
     },
@@ -128,8 +145,12 @@ export const clinicalService = {
     },
     async downloadBlob(id) {
       const token = getStoredToken();
+      const profileId = getStoredProfileId();
+      const headers = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (profileId) headers["X-Profile-Id"] = profileId;
       const res = await fetch(`${API_BASE_URL}/documents/${id}/download`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers,
       });
       if (!res.ok) throw new Error("Failed to download decrypted document");
       return res.blob();

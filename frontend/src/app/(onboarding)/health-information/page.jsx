@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import MediVoiceLogo from "@/components/layout/MediVoiceLogo";
+import { VOICE_LANGUAGES } from "@/constants/languages";
 import { useAuth } from "@/context/AuthContext";
 
 export default function HealthInformationOnboardingPage() {
@@ -83,9 +84,11 @@ export default function HealthInformationOnboardingPage() {
               onChange={(e) => setLanguage(e.target.value)}
               className="w-full rounded-lg border border-[#DCE6E3] bg-white px-3.5 py-2.5 text-[14px] text-[#102C3A] focus:border-[#167C80] focus:outline-none"
             >
-              <option>English (US)</option>
-              <option>English (UK)</option>
-              <option>Spanish</option>
+              {VOICE_LANGUAGES.map((lang) => (
+                <option key={lang.value} value={lang.value}>
+                  {lang.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>

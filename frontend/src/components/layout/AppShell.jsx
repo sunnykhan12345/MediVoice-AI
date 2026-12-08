@@ -61,7 +61,7 @@ export default function AppShell({
 
   const renderSidebarContent = () => (
     <div className="flex h-full flex-col justify-between p-4">
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto pr-1.5">
         <div className="mb-5 flex items-center justify-between px-2 py-2">
           <Link href="/" onClick={() => setMobileNavOpen(false)}>
             <MediVoiceLogo />

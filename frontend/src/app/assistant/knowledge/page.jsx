@@ -109,18 +109,27 @@ export default function KnowledgeLibraryPage() {
       .listKnowledgeArticles()
       .then((res) => {
         if (!active || !res.articles?.length) return;
-        const mapped = res.articles.map((a) => ({
-          id: a.id,
-          title: a.title,
-          category: a.category || "General Health",
-          readTime: a.readTime || "3 min read",
-          overview: a.summary || a.content?.slice(0, 220) || "",
-          keyPoints: (a.content || "")
-            .split(/\r?\n/)
-            .filter((line) => line.trim().startsWith("- "))
-            .map((line) => line.replace(/^-\s+/, "").replace(/\*\*/g, ""))
-            .slice(0, 4),
-        }));
+        const mapped = res.articles.map((a) => {
+          const cleanOverview = (a.summary || a.content || "")
+            .replace(/^#+\s+.*$/gm, "")
+            .replace(/#+\s*/g, "")
+            .replace(/\*\*/g, "")
+            .replace(/(^|\s)-\s+/g, "$1")
+            .replace(/\s+/g, " ")
+            .trim();
+          return {
+            id: a.id,
+            title: a.title,
+            category: a.category || "General Health",
+            readTime: a.readTime || "3 min read",
+            overview: cleanOverview.slice(0, 220),
+            keyPoints: (a.content || "")
+              .split(/\r?\n/)
+              .filter((line) => line.trim().startsWith("- "))
+              .map((line) => line.replace(/^-\s+/, "").replace(/\*\*/g, ""))
+              .slice(0, 4),
+          };
+        });
         setGuides(mapped);
         setSelectedId(mapped[0].id);
       })
@@ -243,7 +252,7 @@ export default function KnowledgeLibraryPage() {
             </div>
 
             <Link
-              href="/assistant/voice"
+              href={`/assistant/voice?prompt=${encodeURIComponent(`Tell me more about ${activeGuide.title}`)}`}
               className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-[#167C80] px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#004F52]"
             >
               <Mic className="h-4 w-4" />

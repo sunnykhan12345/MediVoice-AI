@@ -1,10 +1,10 @@
+import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { env } from "../config/environment.js";
 import { runAgentTurn } from "../graph/workflow.js";
 
 /**
  * Generates a valid playable 16kHz 16-bit mono PCM WAV buffer for spoken guidance.
- * When OPENAI_API_KEY is configured, calls OpenAI TTS; otherwise produces a clean
- * deterministic WAV audio envelope proportional to the reply length.
+ * Used in offline/test mode when neural/OpenAI TTS is not requested or unavailable.
  */
 function synthesizeLocalWavBuffer(text, voiceSpeed = "1.0x") {
   const sampleRate = 16000;
@@ -47,6 +47,54 @@ function synthesizeLocalWavBuffer(text, voiceSpeed = "1.0x") {
   };
 }
 
+function pickNeuralVoiceCandidates(language = "English (US)") {
+  const lower = String(language || "").toLowerCase();
+  if (lower.includes("urdu")) return ["ur-PK-UzmaNeural", "ur-IN-GulNeural"];
+  if (lower.includes("pashto")) return ["fa-IR-DilaraNeural", "ur-PK-UzmaNeural"];
+  if (lower.includes("uk")) return ["en-GB-SoniaNeural", "en-US-JennyNeural"];
+  if (lower.includes("spanish")) return ["es-ES-ElviraNeural", "en-US-JennyNeural"];
+  return ["en-US-JennyNeural", "en-GB-SoniaNeural"];
+}
+
+function mapSpeedRate(voiceSpeed = "1.0x") {
+  if (voiceSpeed === "1.15x") return "+15%";
+  if (voiceSpeed === "0.9x") return "-10%";
+  return "+0%";
+}
+
+async function synthesizeWithEdgeNeural({ text, voiceSpeed, language }) {
+  const candidates = pickNeuralVoiceCandidates(language);
+  const cleanText = String(text || "").trim().slice(0, 900);
+  const rate = mapSpeedRate(voiceSpeed);
+
+  for (const voice of candidates) {
+    try {
+      const tts = new MsEdgeTTS({ synthesisTimeoutMs: 7000 });
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      const { audioStream } = tts.toStream(cleanText, { rate });
+      const chunks = [];
+      for await (const chunk of audioStream) {
+        chunks.push(chunk);
+      }
+      const mp3Buf = Buffer.concat(chunks);
+      if (mp3Buf.length > 0) {
+        return {
+          audioBase64: mp3Buf.toString("base64"),
+          mimeType: "audio/mpeg",
+          sampleRate: 24000,
+          durationMs: Math.round((mp3Buf.length / 6000) * 1000),
+          language,
+          voice,
+          provider: `edge-neural:${voice}`,
+        };
+      }
+    } catch {
+      // Try next candidate voice
+    }
+  }
+  return null;
+}
+
 export async function transcribeAudioStream({
   audioBase64 = "",
   mimeType = "audio/webm",
@@ -61,6 +109,15 @@ export async function transcribeAudioStream({
     const audioBuf = Buffer.from(audioBase64, "base64");
     form.append("file", new Blob([audioBuf], { type: mimeType }), "voice.webm");
     form.append("model", "whisper-1");
+    const lowerLang = String(language || "").toLowerCase();
+    const isoLang = lowerLang.includes("urdu")
+      ? "ur"
+      : lowerLang.includes("pashto")
+        ? "ps"
+        : lowerLang.includes("spanish")
+          ? "es"
+          : "en";
+    form.append("language", isoLang);
 
     const resp = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",
@@ -96,6 +153,7 @@ export async function synthesizeSpeech({
   text,
   voiceSpeed = "1.0x",
   language = "English (US)",
+  format = "wav",
 }) {
   const cleanText = String(text || "").trim();
   if (!cleanText) {
@@ -113,14 +171,14 @@ export async function synthesizeSpeech({
         model: "tts-1",
         voice: "nova",
         input: cleanText.slice(0, 1000),
-        response_format: "wav",
+        response_format: format === "mp3" ? "mp3" : "wav",
       }),
     });
     if (resp.ok) {
       const audioBuf = Buffer.from(await resp.arrayBuffer());
       return {
         audioBase64: audioBuf.toString("base64"),
-        mimeType: "audio/wav",
+        mimeType: format === "mp3" ? "audio/mpeg" : "audio/wav",
         sampleRate: 24000,
         durationMs: Math.round((audioBuf.length / 48000) * 1000),
         language,
@@ -129,10 +187,32 @@ export async function synthesizeSpeech({
     }
   }
 
+  if (format === "mp3") {
+    const neural = await synthesizeWithEdgeNeural({
+      text: cleanText,
+      voiceSpeed,
+      language,
+    });
+    if (neural) return neural;
+  }
+
   return {
     ...synthesizeLocalWavBuffer(cleanText, voiceSpeed),
     language,
   };
+}
+
+export async function synthesizeNeuralSpeech({
+  text,
+  voiceSpeed = "1.0x",
+  language = "English (US)",
+}) {
+  return synthesizeSpeech({
+    text,
+    voiceSpeed,
+    language,
+    format: "mp3",
+  });
 }
 
 export async function runStreamingVoiceTurn({
@@ -159,6 +239,7 @@ export async function runStreamingVoiceTurn({
   const agentResponse = await runAgentTurn({
     message: stt.transcript,
     modality: "voice",
+    language,
     sessionId,
     profileContext,
     visualAttachment,

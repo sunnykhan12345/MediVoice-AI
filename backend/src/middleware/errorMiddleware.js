@@ -42,6 +42,17 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
+  if (err?.name === "MulterError") {
+    const message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "File size exceeds the 10 MB limit"
+        : err.message || "File upload error";
+    return res.status(400).json({
+      ok: false,
+      error: message,
+    });
+  }
+
   const status = err.statusCode || 500;
   res.status(status).json({
     ok: false,

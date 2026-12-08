@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Plus, Shield, Users } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/MediVoicePrimitives";
 import { useAuth } from "@/context/AuthContext";
 import { useProfiles } from "@/context/ProfileContext";
+import { aiService } from "@/services/aiService";
 
 const INITIAL_MEMBERS = [
   {
@@ -50,6 +51,28 @@ export default function FamilyProfilesPage() {
   const [selectedId, setSelectedId] = useState("maya");
   const [newName, setNewName] = useState("");
   const [relationship, setRelationship] = useState("Parent");
+  const [activeSessionCount, setActiveSessionCount] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated) {
+      Promise.resolve().then(() => {
+        if (active) setActiveSessionCount(null);
+      });
+      return () => {
+        active = false;
+      };
+    }
+    aiService
+      .listConversations()
+      .then((res) => {
+        if (active) setActiveSessionCount(res.count ?? (res.items || []).length);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, activeProfileId]);
 
   const members = useMemo(() => {
     if (!isAuthenticated || !profiles.length) return localMembers;
@@ -57,12 +80,17 @@ export default function FamilyProfilesPage() {
       id: p._id,
       name: p.fullName,
       role: p.relationship,
-      sessions: p.isDefault ? "Primary" : "Household",
+      sessions:
+        p._id === activeProfileId && activeSessionCount !== null
+          ? `${activeSessionCount} session${activeSessionCount === 1 ? "" : "s"}`
+          : p.isDefault
+            ? "Primary"
+            : "Household",
       status: p._id === activeProfileId ? "Active" : "Linked",
       focus: p.primaryFocus || "General Wellness",
       allergies: p.knownAllergies?.length ? p.knownAllergies.join(", ") : "None listed",
     }));
-  }, [isAuthenticated, profiles, activeProfileId, localMembers]);
+  }, [isAuthenticated, profiles, activeProfileId, activeSessionCount, localMembers]);
 
   const activeMember =
     members.find((m) => m.id === (selectedId || activeProfileId)) || members[0];

@@ -3,9 +3,13 @@ import { ApiError } from "./errorMiddleware.js";
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
+  "image/jpg",
   "image/png",
   "image/webp",
   "image/heic",
+  "image/heif",
+  "image/gif",
+  "image/avif",
   "application/pdf",
 ]);
 
@@ -19,7 +23,7 @@ export const uploadSingleFile = multer({
       return cb(
         new ApiError(
           400,
-          "Unsupported file type. Allowed: JPEG, PNG, WEBP, HEIC, PDF"
+          "Unsupported file type. Allowed: JPEG, PNG, WEBP, HEIC, GIF, AVIF, PDF"
         )
       );
     }
